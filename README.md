@@ -1,179 +1,172 @@
-# GreenMind AI - Personal Carbon Intelligence Platform
+# GreenMind AI — Carbon Footprint Awareness Platform
 
-# What If Carbon Had a Notification?
-
-Every day, our phones notify us about everything.
-
-📧 New Email.
-💬 New Message.
-💰 Payment Received.
-❤️ Someone liked your post.
-
-But there is one thing we never get notified about:
-
-🌍 The environmental cost of our actions.
-
-What if every decision left a visible trace?
-
-What if your morning commute, food delivery, streaming habits, electricity usage, and purchases collectively told a story?
-
-Not a story about guilt.
-
-A story about awareness.
+> **Challenge 3**: Design a solution that helps individuals **understand, track, and reduce** their carbon footprint through simple actions and personalized insights.
 
 ---
 
-# The Invisible Problem
+## 🌍 Problem Statement Alignment
 
-Most people don't ignore sustainability because they don't care.
+GreenMind AI directly addresses the Carbon Footprint Awareness challenge by providing:
 
-They ignore it because carbon emissions are invisible.
-
-When you switch on an AC, book a cab, order food, or buy a product online, there is no immediate feedback loop.
-
-You see the convenience.
-
-You don't see the carbon.
-
-And what remains invisible rarely changes behavior.
+| Challenge Requirement | GreenMind AI Solution |
+|---|---|
+| **Understand** carbon footprint | Interactive Digital Twin dashboard with real-time category breakdowns (Mobility, Energy, Food, Waste) and AI-powered explanations |
+| **Track** carbon footprint | Per-category scoring system, historical activity logs, transaction tracking, and ML-predicted emission forecasting |
+| **Reduce** through simple actions | Carbon Reduction Planner with actionable weekly tasks, gamified badge system, and personalized AI recommendations |
+| **Personalized insights** | Gemini AI-powered chat assistant, location-aware recommendations using Earth Engine data, and What-If scenario simulator |
 
 ---
 
-# Reimagining Carbon Awareness
+## 🏗️ Architecture Overview
 
-Instead of building another carbon calculator, I designed a system that acts like a personal environmental co-pilot.
+GreenMind AI uses a **microservices architecture** deployed on Google Cloud Run, with an Express.js API Gateway routing to five specialized services:
 
-The platform continuously translates daily activities into understandable environmental impact.
-
-Not:
-
-"You emitted 8.7 kg of CO₂ today."
-
-But:
-
-"Taking the metro instead of a cab this week could reduce your monthly emissions by 18%."
-
-The goal is not measurement.
-
-The goal is behavior change.
-
----
-
-# From Data to Decisions
-
-The platform combines:
-
-🛰️ Geospatial intelligence from Google Maps and Earth data
-
-🤖 AI-powered recommendation systems
-
-☁️ Cloud-native scalability using Google Cloud
-
-📊 Personalized sustainability analytics
-
-🎯 Action-oriented carbon reduction plans
-
-Every interaction is designed to answer one simple question:
-
-"What is the next best action I can take today?"
-
----
-
-# The Carbon Mirror
-
-Think of this platform as a mirror.
-
-Not a mirror that reflects your appearance.
-
-A mirror that reflects your environmental footprint.
-
-For the first time, users can see the hidden consequences of everyday choices and discover practical alternatives that fit their lifestyle.
-
-Because awareness creates understanding.
-
-Understanding creates action.
-
-And action creates impact.
-
----
-
-# The Vision
-
-The future of sustainability isn't about forcing people to care.
-
-It's about making environmental impact impossible to ignore.
-
-If social media can influence behavior,
-if navigation apps can influence movement,
-then technology can also influence sustainability.
-
-One decision.
-
-One recommendation.
-
-One habit.
-
-One ton of carbon at a time.
-
-🌱 Building a future where every choice comes with environmental awareness.
-
----
-
-## 🛠️ Technical Solution: How We Solved the Problem
-
-GreenMind AI is an interactive, premium carbon tracking dashboard that creates a "Digital Twin" of a user's carbon footprint. It utilizes live geolocation and air quality telemetry, integrates with Google's Gemini 3.5 Flash API to generate structured sustainability recommendations, and runs a custom machine learning model on the backend for multi-variable emission forecasting.
-
-### 1. Backend Machine Learning Predictor (11-Feature Model)
-We implemented a custom, zero-dependency **Multi-Variable Linear Regression Model** in pure JavaScript (`services/ml-predictor.js`). This avoids heavy Python/C++ binary compilation issues on Windows while supplying genuine, high-performance training.
-* **Feature Vector (11 Parameters)**: Maps `[EV Status, Plant-Based Diet Days, Solar Capacity, Flight Hours, AC Temperature, Local AQI, PM2.5, Grid Emission Factor, Transit Days, Heating System Type, Waste Diversion Rate]`.
-* **Normalization**: Applies **Z-score standardization** to feature values.
-* **Optimization**: Trains using **Batch Gradient Descent** on startup over a synthetic dataset of 600 user records (converging to a Mean Squared Error of ~0.174).
-* **Grid Emission Mapping**: Computes continuous local grid carbon intensity (kg CO₂/kWh) using the user's geographic coordinates.
-
-### 2. Live Weather API & Browser Geolocation
-* We integrated browser-based GPS coordinate detection (`navigator.geolocation`) on signup.
-* We connected the backend to the free, no-API-key-required **Open-Meteo Air Quality API**. On profile loading or user signup, the app pulls live local Air Quality Index (AQI) and PM2.5 measurements, dynamically feeding them into the ML engine to refine the baseline carbon output.
-* Displays a live color-coded AQI status badge in the header.
-
-### 3. Google Gemini API Structured Recommendations
-* We upgraded the recommendation engine (`services/recommendation-engine.js`) to interface with Google's `@google/generative-ai` SDK.
-* It uses **Gemini 1.5 Flash** with strict schema enforcement (`responseMimeType: "application/json"` and `responseSchema`) to guarantee recommendations are returned as standard JSON arrays containing IDs, categories, impact statistics, and custom descriptions.
-* Includes a **graceful fallback** to a rule-based advisor if no API key is configured.
-
-### 4. Premium User Auth Overlay
-* Created a sleek glassmorphism authentication modal in `index.html` that toggles between Login and Signup.
-* Created `/login` and `/register` endpoints in `services/user-service.js` to manage user profiles in the Firestore mock database, unlocking the dashboard only when a user successfully authenticates.
-
----
-
-## 🚀 Google Cloud & CI/CD Readiness
-
-* **Dynamic API Paths**: Modified the frontend API base URL to resolve dynamically to `window.location.origin`, allowing it to communicate with the backend whether hosted on `localhost` or a GCP container.
-* **Cloud Run Config**: Added a production-ready **[Dockerfile](Dockerfile)** and **[.dockerignore](.dockerignore)** to package the Node.js Express service.
-* **Continuous Delivery**: Added **[.github/workflows/deploy.yml](.github/workflows/deploy.yml)** to enable automatic deployments to GCP Cloud Run via GitHub Actions on every push to the `main` branch.
-
----
-
-## ⚙️ Quick Start
-
-### Local Development
-1. Clone the repository and install dependencies:
-   ```bash
-   npm install
-   ```
-2. Create a `.env` file in the root directory:
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
-   PORT=3000
-   ```
-3. Start the local server:
-   ```bash
-   npm start
-   ```
-4. Open **`http://localhost:3000`** in your browser.
-
-### Cloud Run Deployment
-Deploy the container directly to GCP:
-```bash
-gcloud run deploy greenmind-ai --source .
 ```
+┌─────────────────────────────────────────────────────┐
+│                   API Gateway                        │
+│    (Security Headers, Rate Limiting, Compression)    │
+├──────┬──────┬──────────────┬──────────┬──────────────┤
+│ User │Carbon│Recommendation│Prediction│    Chat      │
+│Service│Engine│   Engine     │  Engine  │  Service     │
+│      │      │  (Gemini AI) │   (ML)   │ (Gemini AI)  │
+└──────┴──────┴──────────────┴──────────┴──────────────┘
+```
+
+### Microservices
+
+1. **User Service** (`/api/users`) — Authentication (PBKDF2 hashing), profile management, Digital Twin state storage
+2. **Carbon Engine** (`/api/carbon`) — IPCC/IEA emission factor calculations with 11-feature ML predictor
+3. **Recommendation Engine** (`/api/recommendations`) — Gemini AI-powered personalized recommendations with rule-based fallback
+4. **Prediction Engine** (`/api/prediction`) — Time-series emission forecasting with SVG-ready coordinate generation
+5. **Chat Service** (`/api/chat`) — Conversational AI assistant for carbon footprint Q&A with personalized insights
+
+---
+
+## 🔬 Key Technical Features
+
+### Machine Learning Engine
+- Custom **Multi-Variable Linear Regression** model trained via Batch Gradient Descent
+- **11 lifestyle + environmental features**: EV status, plant-based days, solar capacity, flight hours, AC settings, AQI, PM2.5, grid emission factor, transit days, heating type, waste diversion
+- **Z-Score normalization** for feature scaling
+- Trained on 600 synthetic samples derived from IEA/IPCC baseline coefficients
+
+### Carbon Footprint Tracking
+- **Real-time What-If Simulator**: 8 interactive sliders for modeling lifestyle changes
+- **Digital Twin System**: Personalized carbon profiles with category scores
+- **Emission Forecasting**: 30-day, 90-day, and annual projection curves
+- **Activity History**: Mobility logs and transaction-based carbon accounting
+
+### Personalized Insights
+- **AI Chat Assistant**: Natural language queries about carbon footprint with context-aware responses
+- **Location-Aware Recommendations**: Uses latitude/longitude, AQI, tree canopy density, and transit access
+- **Carbon Reduction Planner**: Weekly actionable tasks with CO₂ impact tracking
+- **Achievement Badges**: Gamified milestones to encourage sustained behavior change
+
+### Security
+- **PBKDF2 password hashing** with random salts and timing-safe comparison
+- **Comprehensive security headers**: CSP, HSTS, X-Frame-Options, X-Content-Type-Options
+- **API rate limiting** with sliding window algorithm and automatic cleanup
+- **Input sanitization** and XSS prevention
+
+### Accessibility
+- **WCAG 2.1 AA compliant**: Semantic HTML, ARIA labels, keyboard navigation
+- **Screen reader support**: ARIA tab roles, labeled form controls, descriptive SVG charts
+- **Responsive design**: Mobile-first layout with adaptive components
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+- Node.js >= 18.0.0
+- npm >= 9.0.0
+
+### Installation
+```bash
+npm install
+```
+
+### Development
+```bash
+npm run dev
+```
+
+### Testing
+```bash
+npm test
+```
+
+### Docker Deployment
+```bash
+docker build -t greenmind-ai .
+docker run -p 8080:8080 greenmind-ai
+```
+
+### Google Cloud Run Deployment
+```bash
+gcloud run deploy greenmind-ai \
+  --source . \
+  --region us-central1 \
+  --allow-unauthenticated
+```
+
+---
+
+## 📊 API Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/health` | Service health check with uptime and memory stats |
+| `GET` | `/api/users/:profileId` | Retrieve user profile and Digital Twin data |
+| `POST` | `/api/users/register` | Register new user with PBKDF2 hashing |
+| `POST` | `/api/users/login` | Authenticate user credentials |
+| `POST` | `/api/users/:profileId/twin` | Update Digital Twin scores |
+| `POST` | `/api/carbon/calculate` | Calculate carbon footprint with ML prediction |
+| `POST` | `/api/recommendations/evaluate` | Get personalized reduction recommendations |
+| `POST` | `/api/prediction/forecast` | Generate emission forecast projections |
+| `POST` | `/api/chat/query` | AI chat assistant for carbon Q&A |
+
+---
+
+## 🧪 Testing
+
+The test suite uses Node.js native test runner (`node:test`) with comprehensive coverage:
+
+- **Integration Tests**: Full API endpoint testing through the gateway
+- **Unit Tests**: ML predictor model validation (convergence, normalization, predictions)
+- **Security Tests**: Header validation, password handling, input validation
+- **Edge Cases**: Boundary inputs, error handling, duplicate prevention
+
+---
+
+## 📁 Project Structure
+
+```
+├── gateway.js                    # API Gateway with security middleware
+├── app.js                        # Frontend application logic
+├── index.html                    # Dashboard UI with accessibility
+├── styles.css                    # Responsive design system
+├── services/
+│   ├── user-service.js           # Authentication & profile management
+│   ├── carbon-engine.js          # IPCC emission calculations
+│   ├── recommendation-engine.js  # Gemini AI recommendations
+│   ├── prediction-engine.js      # Time-series forecasting
+│   ├── chat-service.js           # AI chat assistant
+│   └── ml-predictor.js           # Custom ML regression model
+├── tests/
+│   ├── gateway.test.js           # Integration test suite
+│   └── ml-predictor.test.js      # ML unit test suite
+├── Dockerfile                    # Cloud Run container config
+└── package.json                  # Dependencies & scripts
+```
+
+---
+
+## 📜 License
+
+MIT License - Built for the Carbon Footprint Awareness Platform Challenge.
+
+## Project files
+
+- [package.json](package.json)
+- [tests](tests)

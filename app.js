@@ -4,12 +4,45 @@
  */
 
 // ==========================================================================
+// API Base URL Resolution (Localhost vs Render Production + Runtime Override)
+// ==========================================================================
+const RENDER_API_ORIGIN = 'https://carbon-predictor-api.onrender.com';
+
+function resolveApiBase() {
+    let storedOverride = null;
+    try {
+        storedOverride =
+            window.localStorage.getItem('carbon_api_base') ||
+            window.localStorage.getItem('API_BASE') ||
+            window.localStorage.getItem('PLE_API_URL');
+    } catch (_err) {
+        storedOverride = null;
+    }
+
+    const runtimeOverride =
+        typeof window.__API_BASE__ === 'string' && window.__API_BASE__.trim()
+            ? window.__API_BASE__.trim()
+            : (typeof window.PLE_API_URL === 'string' && window.PLE_API_URL.trim()
+                ? window.PLE_API_URL.trim()
+                : null);
+
+    const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    const chosenOrigin =
+        runtimeOverride ||
+        (storedOverride && storedOverride.trim()) ||
+        (isLocalHost ? window.location.origin : RENDER_API_ORIGIN);
+
+    const cleanOrigin = chosenOrigin.replace(/\/+$/, '');
+    return cleanOrigin.endsWith('/api') ? cleanOrigin : `${cleanOrigin}/api`;
+}
+
+// ==========================================================================
 // Application State
 // ==========================================================================
 const appState = {
     currentProfile: 'sarah',
     timeScaleDays: 30,
-    apiBase: window.location.origin + '/api',
+    apiBase: resolveApiBase(),
     isServerOnline: false,
     currentUser: null,
     userLocation: {
@@ -154,15 +187,17 @@ function initApp() {
  * [RETURNS]: Promise<void>
  */
 async function checkServerHealth() {
-    logTelemetry('gateway', 'Initiating connection test to local API Gateway...');
+    logTelemetry('gateway', `Initiating connection test to API Gateway (${appState.apiBase})...`);
     try {
-        const response = await fetch(`${appState.apiBase}/users/sarah`);
+        const response = await fetch(`${appState.apiBase}/health`);
         if (response.ok) {
             appState.isServerOnline = true;
             logTelemetry('gateway', 'Connection established. Routing API Gateway active.');
-            document.querySelector(".connection-status .status-text").textContent = "GCP Cloud Run Services Linked";
+            document.querySelector(".connection-status .status-text").textContent = "API Services Linked";
             document.querySelector(".connection-status .status-dot").className = "status-dot online";
+            return;
         }
+        throw new Error(`HTTP ${response.status}`);
     } catch (e) {
         appState.isServerOnline = false;
         logTelemetry('system', 'Microservice API Gateway offline. Local execution engine activated.');

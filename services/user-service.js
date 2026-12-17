@@ -1,34 +1,87 @@
+'use strict';
+
 const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
 
-// Password security helper using PBKDF2
+/** @constant {number} PBKDF2_ITERATIONS - Number of hashing iterations */
+const PBKDF2_ITERATIONS = 1000;
+/** @constant {number} PBKDF2_KEY_LENGTH - Derived key length in bytes */
+const PBKDF2_KEY_LENGTH = 64;
+/** @constant {string} PBKDF2_DIGEST - Hash function for PBKDF2 */
+const PBKDF2_DIGEST = 'sha512';
+/** @constant {number} SALT_LENGTH - Random salt length in bytes */
+const SALT_LENGTH = 16;
+/** @constant {number} MIN_PASSWORD_LENGTH - Minimum acceptable password length */
+const MIN_PASSWORD_LENGTH = 6;
+/** @constant {RegExp} EMAIL_REGEX - RFC 5322 simplified email validation pattern */
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * @description Generates a cryptographically secure password hash using PBKDF2.
+ * @param {string} password - Plain text password to hash
+ * @returns {string} Salt and hash in format "salt:hash" (both hex-encoded)
+ */
 function hashPassword(password) {
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+    const salt = crypto.randomBytes(SALT_LENGTH).toString('hex');
+    const hash = crypto.pbkdf2Sync(password, salt, PBKDF2_ITERATIONS, PBKDF2_KEY_LENGTH, PBKDF2_DIGEST).toString('hex');
     return `${salt}:${hash}`;
 }
 
+/**
+ * @description Verifies a plain text password against a stored PBKDF2 hash.
+ * Uses timing-safe comparison to prevent timing attacks.
+ * @param {string} password - Plain text password to verify
+ * @param {string} storedPassword - Stored "salt:hash" string from database
+ * @returns {boolean} True if password matches, false otherwise
+ */
 function verifyPassword(password, storedPassword) {
     if (!storedPassword || !storedPassword.includes(':')) return false;
     const [salt, originalHash] = storedPassword.split(':');
-    const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
-    return hash === originalHash;
+    const hash = crypto.pbkdf2Sync(password, salt, PBKDF2_ITERATIONS, PBKDF2_KEY_LENGTH, PBKDF2_DIGEST).toString('hex');
+    try {
+        return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(originalHash, 'hex'));
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * @description Creates a safe copy of a user profile without sensitive fields.
+ * @param {Object} profile - Raw user profile object
+ * @returns {Object} Profile object without password field
+ */
+function sanitizeProfile(profile) {
+    const safe = { ...profile };
+    delete safe.password;
+    return safe;
+}
+
+/**
+ * @description Converts an email address to a database-safe key format.
+ * @param {string} email - Email address to convert
+ * @returns {string} Sanitized database key string
+ */
+function emailToKey(email) {
+    return email.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
 }
 
 // Pre-hashed default password "password123" for safety alignment
-const defaultHashedPassword = hashPassword("password123");
+const defaultHashedPassword = hashPassword('password123');
 
-// Mock Firestore Database Storage
+/**
+ * @description Mock Firestore Database Storage.
+ * @type {Object.<string, Object>}
+ */
 const firestoreDb = {
     sarah_greenmind_com: {
-        id: "sarah",
-        name: "Sarah",
-        email: "sarah@greenmind.com",
+        id: 'sarah',
+        name: 'Sarah',
+        email: 'sarah@greenmind.com',
         password: defaultHashedPassword,
-        type: "Urban Commuter",
-        treeCanopyDensity: "Medium (15% coverage)",
-        localTransportQuality: "High (Subway/Busses near 200m)",
+        type: 'Urban Commuter',
+        treeCanopyDensity: 'Medium (15% coverage)',
+        localTransportQuality: 'High (Subway/Busses near 200m)',
         digitalTwin: {
             mobility_score: 72,
             energy_score: 81,
@@ -52,13 +105,13 @@ const firestoreDb = {
         }
     },
     david_greenmind_com: {
-        id: "david",
-        name: "David",
-        email: "david@greenmind.com",
+        id: 'david',
+        name: 'David',
+        email: 'david@greenmind.com',
         password: defaultHashedPassword,
-        type: "Suburban Homeowner",
-        treeCanopyDensity: "High (35% coverage)",
-        localTransportQuality: "Low (Car-dependent, no subway)",
+        type: 'Suburban Homeowner',
+        treeCanopyDensity: 'High (35% coverage)',
+        localTransportQuality: 'Low (Car-dependent, no subway)',
         digitalTwin: {
             mobility_score: 42,
             energy_score: 48,
@@ -80,13 +133,13 @@ const firestoreDb = {
         }
     },
     elena_greenmind_com: {
-        id: "elena",
-        name: "Elena",
-        email: "elena@greenmind.com",
+        id: 'elena',
+        name: 'Elena',
+        email: 'elena@greenmind.com',
         password: defaultHashedPassword,
-        type: "Off-grid Enthusiast",
-        treeCanopyDensity: "Dense (55% coverage)",
-        localTransportQuality: "Medium (Bike lanes present)",
+        type: 'Off-grid Enthusiast',
+        treeCanopyDensity: 'Dense (55% coverage)',
+        localTransportQuality: 'Medium (Bike lanes present)',
         digitalTwin: {
             mobility_score: 95,
             energy_score: 94,
@@ -109,44 +162,48 @@ const firestoreDb = {
     }
 };
 
-// Helper to map short switcher IDs to key formats
+/**
+ * @description Maps short switcher profile IDs to database key formats.
+ * @type {Readonly<Object.<string, string>>}
+ */
+const PROFILE_ID_MAP = Object.freeze({
+    sarah: 'sarah_greenmind_com',
+    david: 'david_greenmind_com',
+    elena: 'elena_greenmind_com'
+});
+
+/**
+ * @description Resolves a profile identifier to its database key.
+ * @param {string} profileId - Short or full profile identifier
+ * @returns {string} Database key string
+ */
 function mapProfileId(profileId) {
-    if (profileId === 'sarah') return 'sarah_greenmind_com';
-    if (profileId === 'david') return 'david_greenmind_com';
-    if (profileId === 'elena') return 'elena_greenmind_com';
-    return profileId;
+    return PROFILE_ID_MAP[profileId] || profileId;
 }
 
 /**
- * [MARKING]: CLOUD_RUN_USER_SERVICE_GET_PROFILE
- * [DESCRIPTION]: Retrieves profile and Digital Twin state from mock Firestore database.
- * [PARAMS]: Express request with profileId parameter
- * [RETURNS]: JSON object representing user state
+ * @route GET /api/users/:profileId
+ * @description Retrieves a user profile and Digital Twin state from mock Firestore.
  */
 router.get('/:profileId', (req, res) => {
     const profileId = mapProfileId(req.params.profileId);
     console.log(`[USER-SERVICE] Fetching profile data for user: ${profileId}`);
     const profile = firestoreDb[profileId];
     if (profile) {
-        // Return without password hash for safety
-        const safeProfile = { ...profile };
-        delete safeProfile.password;
-        res.json(safeProfile);
+        res.json(sanitizeProfile(profile));
     } else {
-        res.status(404).json({ error: "Profile not found" });
+        res.status(404).json({ error: 'Profile not found' });
     }
 });
 
 /**
- * [MARKING]: CLOUD_RUN_USER_SERVICE_UPDATE_TWIN
- * [DESCRIPTION]: Modifies a user's digital twin scores in mock database.
- * [PARAMS]: Express request with body containing updated digitalTwin metrics
- * [RETURNS]: JSON updated profile object
+ * @route POST /api/users/:profileId/twin
+ * @description Updates a user's digital twin scores in the mock database.
  */
 router.post('/:profileId/twin', (req, res) => {
     const profileId = mapProfileId(req.params.profileId);
     const { mobility_score, energy_score, food_score, waste_score, overall_carbon_score } = req.body;
-    
+
     console.log(`[USER-SERVICE] Syncing Digital Twin scores for user: ${profileId}`);
     const profile = firestoreDb[profileId];
     if (profile) {
@@ -157,38 +214,35 @@ router.post('/:profileId/twin', (req, res) => {
             waste_score: waste_score ?? profile.digitalTwin.waste_score,
             overall_carbon_score: overall_carbon_score ?? profile.digitalTwin.overall_carbon_score
         };
-        const safeProfile = { ...profile };
-        delete safeProfile.password;
-        res.json(safeProfile);
+        res.json(sanitizeProfile(profile));
     } else {
-        res.status(404).json({ error: "Profile not found" });
+        res.status(404).json({ error: 'Profile not found' });
     }
 });
 
 /**
- * [NEW ENDPOINT]: User Registration
+ * @route POST /api/users/register
+ * @description Registers a new user with PBKDF2 password hashing and input validation.
  */
 router.post('/register', (req, res) => {
     const { name, email, password, type, city, latitude, longitude } = req.body;
     console.log(`[USER-SERVICE] Registering new user: ${email}`);
-    
+
     if (!name || !email || !password) {
-        return res.status(400).json({ error: "Name, email, and password are required" });
+        return res.status(400).json({ error: 'Name, email, and password are required' });
     }
 
-    // Basic Input Validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-        return res.status(400).json({ error: "Invalid email address format" });
+    if (!EMAIL_REGEX.test(email)) {
+        return res.status(400).json({ error: 'Invalid email address format' });
     }
 
-    if (password.length < 6) {
-        return res.status(400).json({ error: "Password must be at least 6 characters long" });
+    if (password.length < MIN_PASSWORD_LENGTH) {
+        return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters long` });
     }
 
-    const key = email.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
+    const key = emailToKey(email);
     if (firestoreDb[key]) {
-        return res.status(400).json({ error: "User already exists with this email" });
+        return res.status(400).json({ error: 'User already exists with this email' });
     }
 
     const newProfile = {
@@ -196,12 +250,12 @@ router.post('/register', (req, res) => {
         name,
         email,
         password: hashPassword(password),
-        type: type || "Urban Commuter",
-        city: city || "San Francisco",
+        type: type || 'Urban Commuter',
+        city: city || 'San Francisco',
         latitude: latitude || 37.7749,
         longitude: longitude || -122.4194,
-        treeCanopyDensity: "Medium (15% coverage)",
-        localTransportQuality: "High (Subway/Busses near 200m)",
+        treeCanopyDensity: 'Medium (15% coverage)',
+        localTransportQuality: 'High (Subway/Busses near 200m)',
         digitalTwin: {
             mobility_score: 60,
             energy_score: 65,
@@ -220,34 +274,29 @@ router.post('/register', (req, res) => {
     };
 
     firestoreDb[key] = newProfile;
-    
-    const safeProfile = { ...newProfile };
-    delete safeProfile.password;
-    res.status(201).json(safeProfile);
+    res.status(201).json(sanitizeProfile(newProfile));
 });
 
 /**
- * [NEW ENDPOINT]: User Login
+ * @route POST /api/users/login
+ * @description Authenticates a user using PBKDF2 password verification.
  */
 router.post('/login', (req, res) => {
     const { email, password } = req.body;
     console.log(`[USER-SERVICE] Authenticating user: ${email}`);
 
     if (!email || !password) {
-        return res.status(400).json({ error: "Email and password are required" });
+        return res.status(400).json({ error: 'Email and password are required' });
     }
 
-    const key = email.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
+    const key = emailToKey(email);
     const profile = firestoreDb[key];
 
     if (profile && verifyPassword(password, profile.password)) {
-        const safeProfile = { ...profile };
-        delete safeProfile.password;
-        res.json(safeProfile);
+        res.json(sanitizeProfile(profile));
     } else {
-        res.status(401).json({ error: "Invalid email or password" });
+        res.status(401).json({ error: 'Invalid email or password' });
     }
 });
 
 module.exports = router;
-

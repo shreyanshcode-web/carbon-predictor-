@@ -1,0 +1,12 @@
+node_modules
+.env
+.env.*
+tests
+services
+gateway.js
+Dockerfile
+.dockerignore
+.github
+render.yaml
+package.json
+package-lock.json
